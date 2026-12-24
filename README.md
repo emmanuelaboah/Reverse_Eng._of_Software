@@ -6,6 +6,18 @@ A small experiment in reading compiler output. Start with a [C function](clippin
 
 With a ceiling of 6, this is the integer version of a capped rectified linear activation. For an input of 9, the first comparison lowers the value to 6. The second leaves it there. Both operations fit into one expression, `max(min(x, cap), 0)`.
 
+## Follow one input through both branches
+
+For `clip(9, -2)`, the first assignment changes the input to −2. That change makes the second condition true, even though the original input was positive.
+
+| Step at `-O0` | Value of `x` on entry | Decision |
+| --- | ---: | --- |
+| Compare with the ceiling | 9 | 9 > −2, so store −2 |
+| Compare with zero | −2 | −2 < 0, so store 0 |
+| Return | 0 | Return 0 |
+
+In the unoptimized LLVM output, look for `icmp sgt` (signed greater than) and `icmp slt` (signed less than). Between the two, follow the store and subsequent load of `x`. That load explains why the second comparison uses the updated value. In the optimized version, the signed minimum feeds directly into the signed maximum.
+
 ## Read the optimized function
 
 Apple Clang 21.0.0 on arm64 produced five basic blocks at `-O0` and one at `-O2`. Here are the three instructions from the optimized LLVM intermediate representation (IR). The inputs `%0` and `%1` hold the value and ceiling.
